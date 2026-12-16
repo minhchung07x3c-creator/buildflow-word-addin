@@ -6,6 +6,8 @@
 <title>Trợ lý BuildFlow</title>
 <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
 <link rel="stylesheet" href="taskpane.css">
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 </head>
 <body>
 <header>
@@ -29,6 +31,60 @@
     <p class="hint" id="keyStatus">Chưa có key. Lấy key miễn phí tại aistudio.google.com/apikey rồi dán vào đây.</p>
   </details>
 </section>
+<nav class="tabs">
+  <button id="tabDraft" class="tab active">📄 Soạn văn bản</button>
+  <button id="tabChat" class="tab">💬 Chat · sửa Word</button>
+</nav>
+<div id="paneDraft">
+<section class="card">
+  <h2>1 · Văn bản gốc (PDF)</h2>
+  <input id="pdfFile" type="file" accept="application/pdf,.pdf">
+  <p class="hint" id="pdfStatus">Nạp công văn gốc PDF, em tự đọc số, ngày, trích yếu, cơ quan ban hành.</p>
+  <label>Số văn bản <input id="metaSo" type="text" placeholder="Vd: 1245/SGTVT-QLGT"></label>
+  <label>Ngày ban hành <input id="metaNgay" type="text" placeholder="Vd: 12/12/2026"></label>
+  <label>Cơ quan ban hành <input id="metaCoQuan" type="text" placeholder="Vd: Sở Giao thông vận tải"></label>
+  <label>Trích yếu <textarea id="metaTrichYeu" rows="2" placeholder="V/v ..."></textarea></label>
+  <label>Nội dung gốc (em đọc được, anh sửa bổ sung nếu thiếu)
+    <textarea id="pdfText" rows="5" placeholder="PDF quét ảnh không đọc được chữ thì anh dán/nhập nội dung gốc vào đây."></textarea></label>
+</section>
+<section class="card">
+  <h2>2 · Bảng Excel phụ lục</h2>
+  <input id="xlsxFile" type="file" accept=".xlsx,.xls,.csv">
+  <p class="hint" id="xlsxStatus">Nạp file Excel khối lượng/kinh phí, chọn sheet làm phụ lục.</p>
+  <label>Sheet phụ lục <select id="sheetSelect"></select></label>
+  <div id="sheetPreview" class="sheetPreview"></div>
+</section>
+<section class="card">
+  <h2>3 · Loại văn bản &amp; mức soạn</h2>
+  <label>Loại văn bản
+    <select id="docType">
+      <option>Tờ trình</option><option>Báo cáo tiến độ</option>
+      <option>Biên bản họp</option><option>Biên bản nghiệm thu</option>
+      <option>Công văn triển khai</option><option>Đề nghị thanh toán</option>
+      <option>Kế hoạch thi công</option>
+    </select></label>
+  <div class="chips" id="modeChips">
+    <button data-mode="Nhanh">Nhanh</button>
+    <button data-mode="Vừa" class="modeOn">Vừa</button>
+    <button data-mode="Sâu">Sâu</button>
+  </div>
+  <label>Yêu cầu thêm (nếu có)
+    <textarea id="draftNote" rows="2" placeholder="Vd: trình phê duyệt khối lượng phát sinh đoạn Km711+642 đến Km711+762"></textarea></label>
+  <div class="row"><button id="doDraft" class="primary">✍️ Soạn văn bản</button></div>
+  <p class="hint" id="draftStatus"></p>
+</section>
+<section class="card" id="resultCard" hidden>
+  <h2>4 · Kết quả — sửa trực tiếp rồi chèn vào Word</h2>
+  <textarea id="draftResult" rows="16"></textarea>
+  <div class="row">
+    <button id="insertCursor" class="primary">Chèn vào Word tại con trỏ</button>
+    <button id="insertReplace">Thay toàn văn bản</button>
+    <button id="copyDraft">Sao chép</button>
+  </div>
+  <p class="hint">Bảng Excel phụ lục sẽ chèn thành bảng Word thật ở cuối. Chỗ [CẦN BỔ SUNG] được tô vàng trong Word để anh điền.</p>
+</section>
+</div>
+<div id="paneChat" hidden>
 <section class="card">
   <h2>Vùng đang chọn trong Word</h2>
   <div id="selectionBox" class="selection empty">Anh bôi đen một đoạn trong Word, đoạn đó tự hiện ở đây.</div>
@@ -68,6 +124,7 @@
   </div>
   <p class="hint">Đoạn đang bôi đen tự gửi kèm câu hỏi. Mọi sửa chữ đều qua thẻ Áp dụng/Bỏ qua.</p>
 </section>
+</div>
 <div id="toast" hidden></div>
 <script src="taskpane.js"></script>
 </body>

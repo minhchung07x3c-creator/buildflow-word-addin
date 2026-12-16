@@ -96,3 +96,14 @@ TEST TRONG WORD THẬT
 6. Bôi đen một đoạn, bấm Viết lại trang trọng, thẻ Áp dụng hiện,
    bấm Áp dụng, đoạn trong Word đổi; Ctrl+Z hoàn tác.
 7. Gõ trong Word, bấm qua panel gõ chat, bấm lại Word — qua lại mượt.
+
+TAB SOẠN VĂN BẢN (GIỐNG VIDEO)
+-----------------------------
+1. Nạp PDF công văn gốc: em tự đọc số/ngày/trích yếu/cơ quan, anh kiểm
+   tra sửa lại. PDF quét ảnh không đọc được thì nhập tay/dán nội dung.
+2. Nạp Excel phụ lục, chọn sheet, xem trước bảng.
+3. Chọn loại văn bản (Tờ trình, Báo cáo tiến độ, Biên bản, Công văn
+   triển khai, Đề nghị thanh toán, Kế hoạch thi công) và mức Nhanh/Vừa/Sâu.
+4. Bấm Soạn văn bản, sửa kết quả trong panel, bấm Chèn vào Word tại
+   con trỏ hoặc Thay toàn văn bản. Bảng Excel chèn thành bảng Word thật
+   ở phụ lục, chỗ [CẦN BỔ SUNG] tô vàng.

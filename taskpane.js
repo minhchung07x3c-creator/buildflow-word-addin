@@ -321,3 +321,190 @@ if (typeof Office !== 'undefined' && Office.onReady) {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = { parseVnNumbers: parseVnNumbers, fmtVn: fmtVn, numberToVietnamese: numberToVietnamese, parseAction: parseAction };
 }
+
+/* ---------- Soạn văn bản giống video: PDF gốc + Excel phụ lục ---------- */
+var draftMode = 'Vừa';
+var excelSheets = {}; /* tên sheet -> mảng hàng */
+function extractMeta(text) {
+  var t = String(text || '').replace(/\s+/g, ' ');
+  var so = (t.match(/Số\s*[:.]?\s*([0-9]{1,6}\s*\/\s*[A-ZÀ-Ỹ0-9.\-]{2,30})/i) || [])[1] || '';
+  var ngay = '';
+  var mNgay = t.match(/ngày\s+(\d{1,2})\s+tháng\s+(\d{1,2})\s+năm\s+(\d{4})/i);
+  if (mNgay) ngay = mNgay[1] + '/' + mNgay[2] + '/' + mNgay[3];
+  else { var m2 = t.match(/\b(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})\b/); if (m2) ngay = m2[1] + '/' + m2[2] + '/' + m2[3]; }
+  var trich = (t.match(/V\/v\s*[:.]?\s*([^.;]{8,220})/i) || [])[1] || '';
+  if (!trich) trich = (t.match(/Về việc\s+([^.;]{8,220})/i) || [])[1] || '';
+  var lines = String(text || '').split(/\n+/).map(function (s) { return s.trim(); }).filter(Boolean);
+  var coQuan = '';
+  for (var i = 0; i < Math.min(lines.length, 8); i++) {
+    if (/^(SỞ|ỦY BAN|UBND|BỘ|BAN|CÔNG TY|TỔNG CÔNG TY|CỤC|CHI CỤC)/i.test(lines[i]) && lines[i].length < 90) { coQuan = lines[i]; break; }
+  }
+  return { so: so.replace(/\s+/g, ''), ngay: ngay, trichYeu: trich.trim(), coQuan: coQuan };
+}
+function readPdfFile(file) {
+  $('pdfStatus').textContent = 'Đang đọc PDF...';
+  return file.arrayBuffer().then(function (buf) {
+    if (typeof pdfjsLib === 'undefined') throw new Error('Chưa tải được thư viện đọc PDF, anh kiểm tra mạng rồi nạp lại.');
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    return pdfjsLib.getDocument({ data: buf }).promise;
+  }).then(function (pdf) {
+    var pages = [];
+    var chain = Promise.resolve();
+    for (var p = 1; p <= Math.min(pdf.numPages, 20); p++) {
+      (function (pageNo) {
+        chain = chain.then(function () {
+          return pdf.getPage(pageNo).then(function (page) { return page.getTextContent(); })
+            .then(function (tc) {
+              var line = '', out = [];
+              tc.items.forEach(function (it) { line += it.str + ' '; if (it.hasEOL) { out.push(line.trim()); line = ''; } });
+              if (line.trim()) out.push(line.trim());
+              pages.push(out.join('\n'));
+            });
+        });
+      })(p);
+    }
+    return chain.then(function () { return pages.join('\n'); });
+  }).then(function (text) {
+    $('pdfText').value = text;
+    if (text.replace(/\s/g, '').length < 40) {
+      $('pdfStatus').textContent = 'PDF này là bản quét ảnh, em không đọc được chữ. Anh nhập tay số/ngày/trích yếu và dán nội dung gốc vào ô dưới.';
+      return;
+    }
+    var meta = extractMeta(text);
+    if (meta.so) $('metaSo').value = meta.so;
+    if (meta.ngay) $('metaNgay').value = meta.ngay;
+    if (meta.coQuan) $('metaCoQuan').value = meta.coQuan;
+    if (meta.trichYeu) $('metaTrichYeu').value = meta.trichYeu;
+    $('pdfStatus').textContent = '✓ Đã đọc ' + file.name + '. Anh kiểm tra số/ngày/trích yếu ở dưới, sai thì sửa trước khi soạn.';
+  }).catch(function (e) { $('pdfStatus').textContent = '✗ Chưa đọc được PDF: ' + e.message; });
+}
+function sheetToRows(ws) {
+  return XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: false })
+    .filter(function (r) { return r.some(function (c) { return String(c).trim() !== ''; }); });
+}
+function renderSheetPreview() {
+  var name = $('sheetSelect').value;
+  var rows = excelSheets[name] || [];
+  if (!rows.length) { $('sheetPreview').innerHTML = ''; return; }
+  var html = '<table>' + rows.slice(0, 30).map(function (r) {
+    return '<tr>' + r.slice(0, 12).map(function (c) { return '<td>' + esc(c) + '</td>'; }).join('') + '</tr>';
+  }).join('') + '</table>';
+  $('sheetPreview').innerHTML = html;
+  $('xlsxStatus').textContent = '✓ Sheet "' + name + '": ' + rows.length + ' hàng. Bảng này sẽ chèn thành bảng Word thật ở phụ lục.';
+}
+function readXlsxFile(file) {
+  $('xlsxStatus').textContent = 'Đang đọc Excel...';
+  return file.arrayBuffer().then(function (buf) {
+    if (typeof XLSX === 'undefined') throw new Error('Chưa tải được thư viện Excel, anh kiểm tra mạng rồi nạp lại.');
+    var wb = XLSX.read(buf, { type: 'array' });
+    excelSheets = {};
+    $('sheetSelect').innerHTML = '';
+    wb.SheetNames.forEach(function (name) {
+      excelSheets[name] = sheetToRows(wb.Sheets[name]);
+      var opt = document.createElement('option'); opt.value = name; opt.textContent = name;
+      $('sheetSelect').appendChild(opt);
+    });
+    renderSheetPreview();
+  }).catch(function (e) { $('xlsxStatus').textContent = '✗ Chưa đọc được Excel: ' + e.message; });
+}
+function excelAsText() {
+  var rows = excelSheets[$('sheetSelect').value] || [];
+  return rows.slice(0, 80).map(function (r) { return r.join(' | '); }).join('\n').slice(0, 8000);
+}
+function draftPrompt() {
+  var modeGuide = draftMode === 'Nhanh'
+    ? 'Soạn ngắn gọn, đủ ý chính, khoảng 1 trang.'
+    : draftMode === 'Sâu'
+      ? 'Soạn chi tiết, đầy đủ căn cứ, phân tích, kiến nghị, khoảng 2-3 trang.'
+      : 'Soạn vừa đủ, rõ ràng, khoảng 1-2 trang.';
+  return [
+    'Hãy soạn một văn bản loại: ' + $('docType').value + '. ' + modeGuide,
+    'Thể thức Nghị định 30/2020/NĐ-CP: quốc hiệu, tiêu ngữ, tên cơ quan, số ký hiệu để [CẦN BỔ SUNG: số], địa danh ngày tháng, tên loại văn bản, trích yếu, kính gửi, nội dung các mục, nơi nhận, chữ ký để trống [CẦN BỔ SUNG: họ tên người ký].',
+    'Căn cứ văn bản gốc: số ' + ($('metaSo').value || '[chưa rõ]') + ', ngày ' + ($('metaNgay').value || '[chưa rõ]') +
+      ', cơ quan ' + ($('metaCoQuan').value || '[chưa rõ]') + ', trích yếu: ' + ($('metaTrichYeu').value || '[chưa rõ]') + '.',
+    $('draftNote').value.trim() ? 'Yêu cầu thêm của anh: ' + $('draftNote').value.trim() : '',
+    'TUYỆT ĐỐI không bịa số liệu. Chỉ dùng số trong văn bản gốc và bảng Excel dưới đây. Thiếu ghi [CẦN BỔ SUNG: nội dung].',
+    'Không kèm khối bf-action. Chỉ trả toàn văn văn bản đã soạn.',
+    '\n--- NỘI DUNG VĂN BẢN GỐC ---\n' + $('pdfText').value.slice(0, 12000),
+    excelAsText() ? '\n--- BẢNG EXCEL PHỤ LỤC (sheet ' + $('sheetSelect').value + ') ---\n' + excelAsText() : ''
+  ].filter(Boolean).join('\n');
+}
+function doDraft() {
+  if (!$('pdfText').value.trim() && !$('metaTrichYeu').value.trim()) {
+    toast('Anh nạp PDF gốc hoặc nhập trích yếu trước nhé.'); return;
+  }
+  $('doDraft').disabled = true;
+  $('draftStatus').textContent = 'Đang soạn ' + $('docType').value + ' mức ' + draftMode + '...';
+  callGemini(draftPrompt()).then(function (text) {
+    $('draftResult').value = parseAction(text).clean || text;
+    $('resultCard').hidden = false;
+    $('draftStatus').textContent = '✓ Soạn xong. Anh sửa trực tiếp trong ô kết quả rồi bấm Chèn vào Word.';
+    $('resultCard').scrollIntoView({ behavior: 'smooth' });
+  }).catch(function (e) { $('draftStatus').textContent = '✗ ' + e.message; })
+    .then(function () { $('doDraft').disabled = false; });
+}
+function insertDraft(replaceAll) {
+  var text = $('draftResult').value.trim();
+  if (!text) { toast('Chưa có kết quả để chèn.'); return; }
+  var rows = excelSheets[$('sheetSelect').value] || [];
+  Word.run(function (ctx) {
+    var range;
+    if (replaceAll) { ctx.document.body.clear(); range = ctx.document.body.getRange('Start'); }
+    else range = ctx.document.getSelection();
+    range.insertText(text, replaceAll ? 'Start' : 'After');
+    if (rows.length) {
+      var cols = Math.max.apply(null, rows.map(function (r) { return r.length; }));
+      var values = rows.slice(0, 100).map(function (r) {
+        var row = r.slice(0, cols).map(function (c) { return String(c); });
+        while (row.length < cols) row.push('');
+        return row;
+      });
+      var end = ctx.document.body.getRange('End');
+      end.insertText('\nPHỤ LỤC\n', 'Before');
+      ctx.document.body.getRange('End').insertTable(values.length, cols, 'Before', values);
+    }
+    return ctx.sync().then(function () {
+      var marks = text.match(/\[CẦN BỔ SUNG[^\]]*\]/g) || [];
+      var searches = marks.slice(0, 30).map(function (mk) {
+        var found = ctx.document.body.search(mk, { matchCase: false });
+        found.load('items'); return found;
+      });
+      return ctx.sync().then(function () {
+        searches.forEach(function (f) { f.items.forEach(function (r) { r.font.highlightColor = 'Yellow'; }); });
+        return ctx.sync();
+      });
+    });
+  }).then(function () { toast('Đã chèn vào Word, chỗ cần bổ sung tô vàng. Ctrl+Z để hoàn tác.'); })
+    .catch(function (e) { toast('Chưa chèn được: ' + e.message); });
+}
+function initDraft() {
+  function showTab(draft) {
+    $('paneDraft').hidden = !draft; $('paneChat').hidden = draft;
+    $('tabDraft').classList.toggle('active', draft);
+    $('tabChat').classList.toggle('active', !draft);
+  }
+  $('tabDraft').addEventListener('click', function () { showTab(true); });
+  $('tabChat').addEventListener('click', function () { showTab(false); refreshSelection(); });
+  $('pdfFile').addEventListener('change', function () { if (this.files[0]) readPdfFile(this.files[0]); });
+  $('xlsxFile').addEventListener('change', function () { if (this.files[0]) readXlsxFile(this.files[0]); });
+  $('sheetSelect').addEventListener('change', renderSheetPreview);
+  document.querySelectorAll('#modeChips [data-mode]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      draftMode = b.getAttribute('data-mode');
+      document.querySelectorAll('#modeChips [data-mode]').forEach(function (x) { x.classList.toggle('modeOn', x === b); });
+    });
+  });
+  $('doDraft').addEventListener('click', doDraft);
+  $('insertCursor').addEventListener('click', function () { insertDraft(false); });
+  $('insertReplace').addEventListener('click', function () { insertDraft(true); });
+  $('copyDraft').addEventListener('click', function () {
+    var ta = $('draftResult'); ta.select();
+    if (navigator.clipboard) navigator.clipboard.writeText(ta.value).then(function () { toast('Đã sao chép kết quả.'); });
+    else { document.execCommand('copy'); toast('Đã sao chép kết quả.'); }
+  });
+}
+var _initOld = init;
+init = function () { _initOld(); initDraft(); };
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports.extractMeta = extractMeta;
+}
