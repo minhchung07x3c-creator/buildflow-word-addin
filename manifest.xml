@@ -12,13 +12,13 @@
   xmlns:ov="http://schemas.microsoft.com/office/taskpaneappversionoverrides"
   xsi:type="TaskPaneApp">
   <Id>14305BF3-3118-41B5-B28B-C0DD5155A38B</Id>
-  <Version>1.0.0.0</Version>
+  <Version>1.0.1.0</Version>
   <ProviderName>BuildFlow</ProviderName>
   <DefaultLocale>vi-VN</DefaultLocale>
   <DisplayName DefaultValue="Trợ lý BuildFlow"/>
   <Description DefaultValue="Trợ lý AI soạn thảo xây dựng trong Word: theo vùng bôi đen, định dạng nhanh, viết lại đoạn chọn, tính số liệu, chat Gemini free."/>
-  <IconUrl DefaultValue="https://minhchung07x3c-creator.github.io/buildflow-word-addin/assets/icon-64.svg"/>
-  <HighResolutionIconUrl DefaultValue="https://minhchung07x3c-creator.github.io/buildflow-word-addin/assets/icon-128.svg"/>
+  <IconUrl DefaultValue="https://minhchung07x3c-creator.github.io/buildflow-word-addin/assets/icon-64.png"/>
+  <HighResolutionIconUrl DefaultValue="https://minhchung07x3c-creator.github.io/buildflow-word-addin/assets/icon-128.png"/>
   <SupportUrl DefaultValue="https://minhchung07x3c-creator.github.io/buildflow-word-addin/"/>
   <AppDomains>
     <AppDomain>https://minhchung07x3c-creator.github.io</AppDomain>
@@ -74,9 +74,9 @@
     </Hosts>
     <Resources>
       <bt:Images>
-        <bt:Image id="Icon.16" DefaultValue="https://minhchung07x3c-creator.github.io/buildflow-word-addin/assets/icon-16.svg"/>
-        <bt:Image id="Icon.32" DefaultValue="https://minhchung07x3c-creator.github.io/buildflow-word-addin/assets/icon-32.svg"/>
-        <bt:Image id="Icon.80" DefaultValue="https://minhchung07x3c-creator.github.io/buildflow-word-addin/assets/icon-80.svg"/>
+        <bt:Image id="Icon.16" DefaultValue="https://minhchung07x3c-creator.github.io/buildflow-word-addin/assets/icon-16.png"/>
+        <bt:Image id="Icon.32" DefaultValue="https://minhchung07x3c-creator.github.io/buildflow-word-addin/assets/icon-32.png"/>
+        <bt:Image id="Icon.80" DefaultValue="https://minhchung07x3c-creator.github.io/buildflow-word-addin/assets/icon-80.png"/>
       </bt:Images>
       <bt:Urls>
         <bt:Url id="Commands.Url" DefaultValue="https://minhchung07x3c-creator.github.io/buildflow-word-addin/taskpane.html"/>
