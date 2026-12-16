@@ -73,18 +73,23 @@ var SYSTEM_PROMPT = [
   'Type hợp lệ: replace_selection, insert_at_cursor. Không tự xóa, không gửi thư, không lưu file thay người dùng.'
 ].join('\n');
 
-function callGemini(userText) {
+function callGeminiParts(parts, opts) {
+  opts = opts || {};
   var key = getKey();
   if (!key) return Promise.reject(new Error('Anh chưa dán Gemini API key. Mở mục Gemini API key ở trên, dán key rồi bấm Lưu key.'));
   var model = getModel();
-  var contents = chatHistory.slice(-8).concat([{ role: 'user', parts: [{ text: userText }] }]);
+  var contents = opts.noHistory
+    ? [{ role: 'user', parts: parts }]
+    : chatHistory.slice(-8).concat([{ role: 'user', parts: parts }]);
+  var genCfg = { temperature: opts.temperature == null ? 0.4 : opts.temperature };
+  if (opts.json) genCfg.responseMimeType = 'application/json';
   return fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
     body: JSON.stringify({
-      systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+      systemInstruction: { parts: [{ text: opts.system || SYSTEM_PROMPT }] },
       contents: contents,
-      generationConfig: { temperature: 0.4 }
+      generationConfig: genCfg
     })
   }).then(function (res) {
     return res.json().catch(function () { return {}; }).then(function (data) {
@@ -93,6 +98,7 @@ function callGemini(userText) {
         if (res.status === 404) msg = 'Model "' + model + '" không khả dụng với key này. Anh đổi model thành gemini-3.5-flash-lite hoặc gemini-3.8-flash rồi thử lại.';
         else if (res.status === 400 || res.status === 403) msg = 'Key không đúng hoặc chưa được cấp quyền. Anh kiểm tra lại API key. (' + msg + ')';
         else if (res.status === 429) msg = 'Hết lượt miễn phí tạm thời, anh chờ một lát rồi gửi lại.';
+        else if (res.status === 413) msg = 'File PDF quá lớn để gửi đọc. Anh nén hoặc tách lấy mấy trang đầu rồi nạp lại, hoặc nhập tay.';
         throw new Error(msg);
       }
       var cand = data.candidates && data.candidates[0];
@@ -103,7 +109,9 @@ function callGemini(userText) {
     });
   });
 }
-
+function callGemini(userText) {
+  return callGeminiParts([{ text: userText }]);
+}
 function parseAction(text) {
   var m = String(text || '').match(/```bf-action\s*([\s\S]*?)```/);
   if (!m) return { clean: String(text || '').trim(), action: null };
@@ -341,13 +349,105 @@ function extractMeta(text) {
   }
   return { so: so.replace(/\s+/g, ''), ngay: ngay, trichYeu: trich.trim(), coQuan: coQuan };
 }
+
+var OCR_MAX_PDF_BYTES = 15 * 1024 * 1024; /* inlineData: giữ request dưới giới hạn Gemini */
+function arrayBufferToBase64(buf) {
+  var bytes = new Uint8Array(buf), bin = '', CHUNK = 0x8000;
+  for (var i = 0; i < bytes.length; i += CHUNK) {
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK));
+  }
+  return btoa(bin);
+}
+function parseOcrJson(text) {
+  var t = String(text || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+  var a = t.indexOf('{'), b = t.lastIndexOf('}');
+  if (a >= 0 && b > a) t = t.slice(a, b + 1);
+  var o = JSON.parse(t);
+  return {
+    so: String(o.soVanBan || o.so || '').trim(),
+    ngay: String(o.ngay || '').trim(),
+    trichYeu: String(o.trichYeu || '').trim(),
+    coQuan: String(o.coQuanBanHanh || o.coQuan || '').trim(),
+    noiDungChinh: String(o.noiDungChinh || '').trim(),
+    noiDungGoc: String(o.noiDungGoc || '').trim()
+  };
+}
+function ocrPromptText() {
+  return [
+    'Đây là bản quét ảnh một văn bản hành chính/xây dựng Việt Nam. Hãy đọc chữ trong file (OCR) thật cẩn thận, giữ đúng số liệu, số ký hiệu, ngày tháng.',
+    'Chỉ trả về đúng một JSON, không giải thích, theo mẫu:',
+    '{"soVanBan":"số ký hiệu, vd 1245/SGTVT-KT, không rõ để rỗng","ngay":"ngày ban hành dạng dd/mm/yyyy, không rõ để rỗng","trichYeu":"trích yếu/về việc","coQuanBanHanh":"cơ quan ban hành ở đầu văn bản","noiDungChinh":"tóm tắt nội dung chính, các số liệu quan trọng","noiDungGoc":"toàn văn chữ đọc được trong văn bản, giữ xuống dòng theo đoạn"}',
+    'Chỗ nào mờ không đọc chắc thì để rỗng hoặc ghi [không rõ], tuyệt đối không bịa.'
+  ].join('\n');
+}
+function renderPdfPagesAsImages(pdf, maxPages) {
+  /* PDF quá lớn: chụp mấy trang đầu thành ảnh JPEG gửi OCR thay cả file */
+  var parts = [], chain = Promise.resolve();
+  var n = Math.min(pdf.numPages, maxPages || 4);
+  for (var p = 1; p <= n; p++) {
+    (function (pageNo) {
+      chain = chain.then(function () {
+        return pdf.getPage(pageNo).then(function (page) {
+          var viewport = page.getViewport({ scale: 1.6 });
+          var canvas = document.createElement('canvas');
+          canvas.width = Math.floor(viewport.width); canvas.height = Math.floor(viewport.height);
+          return page.render({ canvasContext: canvas.getContext('2d'), viewport: viewport }).promise.then(function () {
+            var dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+            parts.push({ inlineData: { mimeType: 'image/jpeg', data: dataUrl.split(',')[1] } });
+          });
+        });
+      });
+    })(p);
+  }
+  return chain.then(function () { return parts; });
+}
+function ocrScannedPdf(file, buf, pdf) {
+  if (!getKey()) {
+    $('pdfStatus').textContent = 'PDF này là bản quét ảnh. Anh dán Gemini API key ở mục trên rồi nạp lại để em đọc bằng AI, hoặc nhập tay số/ngày/trích yếu ở dưới.';
+    return Promise.resolve();
+  }
+  $('pdfStatus').textContent = 'Đang đọc PDF quét bằng AI, anh chờ chút nhé...';
+  var partsPromise;
+  if (buf.byteLength <= OCR_MAX_PDF_BYTES) {
+    partsPromise = Promise.resolve([
+      { text: ocrPromptText() },
+      { inlineData: { mimeType: 'application/pdf', data: arrayBufferToBase64(buf) } }
+    ]);
+  } else {
+    $('pdfStatus').textContent = 'PDF khá lớn, em chụp mấy trang đầu gửi AI đọc, anh chờ chút nhé...';
+    partsPromise = renderPdfPagesAsImages(pdf, 4).then(function (imgs) {
+      return [{ text: ocrPromptText() }].concat(imgs);
+    });
+  }
+  return partsPromise.then(function (parts) {
+    return callGeminiParts(parts, {
+      noHistory: true, json: true, temperature: 0.1,
+      system: 'Bạn là công cụ OCR văn bản hành chính Việt Nam. Chỉ trả JSON đúng mẫu được yêu cầu, không bịa nội dung.'
+    });
+  }).then(function (text) {
+    var meta = parseOcrJson(text);
+    if (meta.so) $('metaSo').value = meta.so;
+    if (meta.ngay) $('metaNgay').value = meta.ngay;
+    if (meta.coQuan) $('metaCoQuan').value = meta.coQuan;
+    if (meta.trichYeu) $('metaTrichYeu').value = meta.trichYeu;
+    var body = meta.noiDungGoc || meta.noiDungChinh;
+    if (body) $('pdfText').value = body;
+    if (!meta.so && !meta.trichYeu && !body) throw new Error('AI chưa đọc rõ được chữ trong bản quét này.');
+    $('pdfStatus').textContent = '✓ AI đã đọc PDF quét ' + file.name + '. Anh kiểm tra số/ngày/trích yếu ở dưới, sai thì sửa trước khi soạn.';
+  }).catch(function (e) {
+    $('pdfStatus').textContent = '✗ AI chưa đọc được PDF quét: ' + e.message + ' Anh nhập tay số/ngày/trích yếu và dán nội dung gốc vào ô dưới giúp em.';
+  });
+}
 function readPdfFile(file) {
   $('pdfStatus').textContent = 'Đang đọc PDF...';
+  var rawBuf = null, pdfDoc = null;
   return file.arrayBuffer().then(function (buf) {
+    rawBuf = buf.slice(0); /* pdf.js có thể tách buffer gốc, giữ bản sao cho OCR */
     if (typeof pdfjsLib === 'undefined') throw new Error('Chưa tải được thư viện đọc PDF, anh kiểm tra mạng rồi nạp lại.');
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
     return pdfjsLib.getDocument({ data: buf }).promise;
   }).then(function (pdf) {
+    pdfDoc = pdf;
     var pages = [];
     var chain = Promise.resolve();
     for (var p = 1; p <= Math.min(pdf.numPages, 20); p++) {
@@ -367,8 +467,7 @@ function readPdfFile(file) {
   }).then(function (text) {
     $('pdfText').value = text;
     if (text.replace(/\s/g, '').length < 40) {
-      $('pdfStatus').textContent = 'PDF này là bản quét ảnh, em không đọc được chữ. Anh nhập tay số/ngày/trích yếu và dán nội dung gốc vào ô dưới.';
-      return;
+      return ocrScannedPdf(file, rawBuf, pdfDoc);
     }
     var meta = extractMeta(text);
     if (meta.so) $('metaSo').value = meta.so;
@@ -507,4 +606,5 @@ var _initOld = init;
 init = function () { _initOld(); initDraft(); };
 if (typeof module !== 'undefined' && module.exports) {
   module.exports.extractMeta = extractMeta;
+  module.exports.parseOcrJson = parseOcrJson;
 }
