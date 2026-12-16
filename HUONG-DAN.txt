@@ -1,0 +1,98 @@
+TRỢ LÝ BUILDFLOW — ADD-IN TRONG WORD
+====================================
+
+Add-in này nằm trong Word như add-in ChatGPT anh đang cài: panel dọc bên phải,
+Word quản lý nên bôi đen, gõ, bấm qua lại đa nhiệm mượt, không tranh chuột
+và bàn phím với BuildFlow nữa.
+
+ĐIỀU KIỆN TRƯỚC KHI CÀI — CẦN ANH CHỐT
+-------------------------------------
+Add-in Word bắt buộc tải giao diện từ một địa chỉ web HTTPS. Em đã chuẩn bị
+sẵn phương án GitHub Pages miễn phí, địa chỉ dự kiến:
+  https://minhchung07x3c-creator.github.io/buildflow-word-addin/
+Manifest đã để sẵn địa chỉ này. CHƯA tạo repo, CHƯA đẩy file. Anh chốt
+"đẩy lên GitHub" thì em tạo repo buildflow-word-addin, bật Pages, đẩy các
+file trong thư mục này lên. Xong bước đó mới cài được theo hướng dẫn dưới.
+Lưu ý: file giao diện trên GitHub Pages là công khai, nhưng API key của anh
+KHÔNG nằm trong file, key chỉ lưu trên máy anh khi anh dán vào panel.
+
+Phương án localhost (chạy cùng BuildFlow): có thể phục vụ các file này từ
+máy anh qua https://localhost kèm chứng chỉ tự ký, nhưng Word hay chặn
+chứng chỉ tự ký, mỗi lần mở máy phải chạy máy chủ, rườm rà hơn GitHub
+Pages. Em khuyên GitHub Pages.
+
+CÀI ĐẶT TRÊN WINDOWS (sau khi file đã lên GitHub Pages)
+-------------------------------------------------------
+Cách gọn nhất cho máy cá nhân: thư mục chia sẻ tin cậy (Trusted Catalog).
+
+Bước 1. Tạo thư mục chứa manifest
+  - Tạo thư mục C:\BuildFlowAddin
+  - Chép file manifest.xml vào đó.
+  Điểm kiểm tra: trong thư mục có đúng manifest.xml.
+
+Bước 2. Chia sẻ thư mục
+  - Chuột phải thư mục C:\BuildFlowAddin > Properties > thẻ Sharing >
+    Advanced Sharing > đánh dấu Share this folder > OK.
+  - Ghi lại đường dẫn mạng hiện ra, dạng \\TEN-MAY\BuildFlowAddin
+  Điểm kiểm tra: mở File Explorer, gõ đường dẫn \\TEN-MAY\BuildFlowAddin
+  vào thanh địa chỉ, thấy manifest.xml.
+
+Bước 3. Khai báo với Word
+  - Mở Word > File > Options > Trust Center > Trust Center Settings >
+    Trusted Add-in Catalogs.
+  - Ô Catalog Url: dán \\TEN-MAY\BuildFlowAddin > bấm Add catalog.
+  - Đánh dấu "Show in Menu" ở dòng vừa thêm > OK, đóng hộp Options.
+  Điểm kiểm tra: dòng thư mục hiện trong danh sách, có dấu ở cột Show in Menu.
+
+Bước 4. Thêm add-in
+  - Đóng hẳn Word, mở lại.
+  - Vào Insert > My Add-ins (Add-in của tôi) > thẻ SHARED FOLDER.
+  - Thấy "Trợ lý BuildFlow" > bấm vào để thêm.
+  Điểm kiểm tra: trên ribbon Home xuất hiện nhóm BuildFlow với nút
+  "Trợ lý AI" hình con cáo.
+
+Bước 5. Mở panel và dán key
+  - Bấm nút Trợ lý AI trên ribbon Home, panel mở dọc bên phải.
+  - Mở mục "Gemini API key & model", dán key anh đã lấy ở
+    aistudio.google.com/apikey, model để gemini-3.5-flash-lite,
+    bấm Lưu key rồi Kiểm tra key.
+  Điểm kiểm tra: hiện "✓ Key dùng được".
+
+CÁCH DÙNG
+---------
+- Bôi đen đoạn trong Word: đoạn tự hiện ở khung "Vùng đang chọn".
+- Định dạng nhanh: Nghiêng, Đậm, Gạch chân, Căn giữa, Cỡ 13/14,
+  Bỏ định dạng — bấm là áp thẳng lên đoạn chọn, Ctrl+Z hoàn tác.
+- Viết lại trang trọng / Rút gọn / Kiểm tra lỗi: AI đề xuất thẻ
+  Áp dụng/Bỏ qua, bấm Áp dụng chữ trong Word mới đổi.
+- Số liệu: Tính tổng, Kiểm tra cộng trừ, Đọc số thành chữ — app tự
+  tính, hiểu số Việt Nam kiểu 1.250,5 và 3.250.000.000.
+- Hỏi trợ lý: đoạn bôi đen tự gửi kèm câu hỏi.
+- Soạn đoạn chèn tại con trỏ: nhập yêu cầu, bấm nút đó, duyệt thẻ
+  Áp dụng để chèn.
+
+GIỚI HẠN NÓI THẲNG
+------------------
+- Add-in không biết dự án BuildFlow, không tự lấy bảng Excel phụ lục,
+  không tự lưu vào hồ sơ dự án. Việc đó vẫn làm trong BuildFlow.
+- Chat cần mạng và Gemini API key free; hết lượt miễn phí thì chờ.
+- Key lưu trong bộ nhớ trình duyệt của add-in trên máy anh; xóa dữ liệu
+  Office/webview thì dán lại key.
+
+GỠ ADD-IN
+---------
+- Insert > My Add-ins > chuột phải Trợ lý BuildFlow > Remove.
+- Muốn gỡ hẳn: File > Options > Trust Center > Trust Center Settings >
+  Trusted Add-in Catalogs > chọn dòng BuildFlowAddin > Remove,
+  rồi xóa thư mục C:\BuildFlowAddin.
+
+TEST TRONG WORD THẬT
+--------------------
+1. Mở một file Word bất kỳ, bấm Trợ lý AI, panel hiện hình cáo.
+2. Bôi đen tiêu đề, khung vùng chọn hiện đúng tiêu đề.
+3. Bấm Nghiêng, chữ nghiêng ngay; Ctrl+Z hoàn tác.
+4. Bôi đen đoạn có số, bấm Tính tổng, kết quả đúng.
+5. Dán key, Kiểm tra key xanh, hỏi một câu, AI trả lời.
+6. Bôi đen một đoạn, bấm Viết lại trang trọng, thẻ Áp dụng hiện,
+   bấm Áp dụng, đoạn trong Word đổi; Ctrl+Z hoàn tác.
+7. Gõ trong Word, bấm qua panel gõ chat, bấm lại Word — qua lại mượt.

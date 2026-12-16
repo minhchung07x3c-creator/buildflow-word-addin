@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Trợ lý BuildFlow — Word add-in.
+  ĐỊA CHỈ DỰ KIẾN: https://minhchung07x3c-creator.github.io/buildflow-word-addin/
+  Chưa đẩy file lên GitHub Pages. Khi anh Chung chốt, tạo repo buildflow-word-addin,
+  bật GitHub Pages, đẩy các file trong thư mục này lên, manifest này dùng ngay.
+  Nếu đổi địa chỉ, sửa mọi chỗ có buildflow-word-addin trong file này.
+-->
+<OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xmlns:bt="http://schemas.microsoft.com/office/officeappbasictypes/1.0"
+  xmlns:ov="http://schemas.microsoft.com/office/taskpaneappversionoverrides"
+  xsi:type="TaskPaneApp">
+  <Id>14305BF3-3118-41B5-B28B-C0DD5155A38B</Id>
+  <Version>1.0.0.0</Version>
+  <ProviderName>BuildFlow</ProviderName>
+  <DefaultLocale>vi-VN</DefaultLocale>
+  <DisplayName DefaultValue="Trợ lý BuildFlow"/>
+  <Description DefaultValue="Trợ lý AI soạn thảo xây dựng trong Word: theo vùng bôi đen, định dạng nhanh, viết lại đoạn chọn, tính số liệu, chat Gemini free."/>
+  <IconUrl DefaultValue="https://minhchung07x3c-creator.github.io/buildflow-word-addin/assets/icon-64.svg"/>
+  <HighResolutionIconUrl DefaultValue="https://minhchung07x3c-creator.github.io/buildflow-word-addin/assets/icon-128.svg"/>
+  <SupportUrl DefaultValue="https://minhchung07x3c-creator.github.io/buildflow-word-addin/"/>
+  <AppDomains>
+    <AppDomain>https://minhchung07x3c-creator.github.io</AppDomain>
+    <AppDomain>https://generativelanguage.googleapis.com</AppDomain>
+  </AppDomains>
+  <Hosts>
+    <Host Name="Document"/>
+  </Hosts>
+  <DefaultSettings>
+    <SourceLocation DefaultValue="https://minhchung07x3c-creator.github.io/buildflow-word-addin/taskpane.html"/>
+  </DefaultSettings>
+  <Permissions>ReadWriteDocument</Permissions>
+  <VersionOverrides xmlns="http://schemas.microsoft.com/office/taskpaneappversionoverrides" xsi:type="VersionOverridesV1_0">
+    <Hosts>
+      <Host xsi:type="Document">
+        <DesktopFormFactor>
+          <GetStarted>
+            <Title resid="GetStarted.Title"/>
+            <Description resid="GetStarted.Description"/>
+            <LearnMoreUrl resid="GetStarted.LearnMoreUrl"/>
+          </GetStarted>
+          <FunctionFile resid="Commands.Url"/>
+          <ExtensionPoint xsi:type="PrimaryCommandSurface">
+            <OfficeTab id="TabHome">
+              <Group id="BuildFlowGroup">
+                <Label resid="Group.Label"/>
+                <Icon>
+                  <bt:Image size="16" resid="Icon.16"/>
+                  <bt:Image size="32" resid="Icon.32"/>
+                  <bt:Image size="80" resid="Icon.80"/>
+                </Icon>
+                <Control xsi:type="Button" id="BuildFlow.OpenPane">
+                  <Label resid="Button.Label"/>
+                  <Supertip>
+                    <Title resid="Button.Label"/>
+                    <Description resid="Button.Tooltip"/>
+                  </Supertip>
+                  <Icon>
+                    <bt:Image size="16" resid="Icon.16"/>
+                    <bt:Image size="32" resid="Icon.32"/>
+                    <bt:Image size="80" resid="Icon.80"/>
+                  </Icon>
+                  <Action xsi:type="ShowTaskpane">
+                    <TaskpaneId>BuildFlowPane</TaskpaneId>
+                    <SourceLocation resid="Taskpane.Url"/>
+                  </Action>
+                </Control>
+              </Group>
+            </OfficeTab>
+          </ExtensionPoint>
+        </DesktopFormFactor>
+      </Host>
+    </Hosts>
+    <Resources>
+      <bt:Images>
+        <bt:Image id="Icon.16" DefaultValue="https://minhchung07x3c-creator.github.io/buildflow-word-addin/assets/icon-16.svg"/>
+        <bt:Image id="Icon.32" DefaultValue="https://minhchung07x3c-creator.github.io/buildflow-word-addin/assets/icon-32.svg"/>
+        <bt:Image id="Icon.80" DefaultValue="https://minhchung07x3c-creator.github.io/buildflow-word-addin/assets/icon-80.svg"/>
+      </bt:Images>
+      <bt:Urls>
+        <bt:Url id="Commands.Url" DefaultValue="https://minhchung07x3c-creator.github.io/buildflow-word-addin/taskpane.html"/>
+        <bt:Url id="Taskpane.Url" DefaultValue="https://minhchung07x3c-creator.github.io/buildflow-word-addin/taskpane.html"/>
+        <bt:Url id="GetStarted.LearnMoreUrl" DefaultValue="https://minhchung07x3c-creator.github.io/buildflow-word-addin/"/>
+      </bt:Urls>
+      <bt:ShortStrings>
+        <bt:String id="GetStarted.Title" DefaultValue="Trợ lý BuildFlow"/>
+        <bt:String id="Group.Label" DefaultValue="BuildFlow"/>
+        <bt:String id="Button.Label" DefaultValue="Trợ lý AI"/>
+      </bt:ShortStrings>
+      <bt:LongStrings>
+        <bt:String id="GetStarted.Description" DefaultValue="Bấm nút Trợ lý AI trên ribbon Home để mở panel cạnh văn bản."/>
+        <bt:String id="Button.Tooltip" DefaultValue="Mở trợ lý AI BuildFlow: theo vùng bôi đen, định dạng nhanh, viết lại, tính số liệu."/>
+      </bt:LongStrings>
+    </Resources>
+  </VersionOverrides>
+</OfficeApp>

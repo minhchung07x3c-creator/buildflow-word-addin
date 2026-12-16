@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trợ lý BuildFlow</title>
+<script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+<link rel="stylesheet" href="taskpane.css">
+</head>
+<body>
+<header>
+  <img src="assets/icon-64.svg" alt="" width="40" height="40">
+  <div><h1>Trợ lý BuildFlow</h1><p>Soạn thảo xây dựng · Gemini free</p></div>
+</header>
+<section class="card">
+  <details id="keyDetails">
+    <summary>🔑 Gemini API key &amp; model</summary>
+    <label>API key (dán một lần, lưu trên máy này)
+      <input id="apiKey" type="password" placeholder="AIza..." autocomplete="off">
+    </label>
+    <label>Model
+      <input id="model" type="text" value="gemini-3.5-flash-lite">
+    </label>
+    <div class="row">
+      <button id="saveKey" class="primary">Lưu key</button>
+      <button id="testKey">Kiểm tra key</button>
+      <button id="clearKey">Xóa key</button>
+    </div>
+    <p class="hint" id="keyStatus">Chưa có key. Lấy key miễn phí tại aistudio.google.com/apikey rồi dán vào đây.</p>
+  </details>
+</section>
+<section class="card">
+  <h2>Vùng đang chọn trong Word</h2>
+  <div id="selectionBox" class="selection empty">Anh bôi đen một đoạn trong Word, đoạn đó tự hiện ở đây.</div>
+  <h3>Định dạng nhanh (áp thẳng, Ctrl+Z hoàn tác)</h3>
+  <div class="chips">
+    <button data-fmt="italic"><i>Nghiêng</i></button>
+    <button data-fmt="bold"><b>Đậm</b></button>
+    <button data-fmt="underline"><u>Gạch chân</u></button>
+    <button data-fmt="center">Căn giữa</button>
+    <button data-fmt="size13">Cỡ 13</button>
+    <button data-fmt="size14">Cỡ 14</button>
+    <button data-fmt="clear">Bỏ định dạng</button>
+  </div>
+  <h3>Viết lại đoạn chọn</h3>
+  <div class="chips">
+    <button data-rewrite="trang trọng, đúng thể thức văn bản hành chính">Viết lại trang trọng</button>
+    <button data-rewrite="rút gọn, giữ nguyên số liệu và ý chính">Rút gọn</button>
+    <button data-rewrite="kiểm tra lỗi chính tả, ngữ pháp, chỉ sửa lỗi, giữ nguyên văn phong và số liệu">Kiểm tra lỗi</button>
+  </div>
+  <h3>Số liệu trong vùng chọn</h3>
+  <div class="chips">
+    <button id="numSum">Tính tổng</button>
+    <button id="numCheck">Kiểm tra cộng trừ</button>
+    <button id="numWords">Đọc số thành chữ</button>
+  </div>
+  <div id="numResult" class="result" hidden></div>
+</section>
+<section class="card">
+  <h2>Hỏi trợ lý</h2>
+  <div id="chatLog" class="chat">
+    <div class="msg ai">Chào anh, em là trợ lý BuildFlow trong Word. Anh bôi đen đoạn bí rồi hỏi em, hoặc bảo em soạn một đoạn ngắn, em đề xuất thẻ Áp dụng, anh bấm em mới sửa thật.</div>
+  </div>
+  <textarea id="chatInput" rows="3" placeholder="Hỏi AI... Vd: Viết lại đoạn đang chọn cho trang trọng. (Ctrl+Enter để gửi)"></textarea>
+  <div class="row">
+    <button id="sendChat" class="primary">Gửi cho Gemini</button>
+    <button id="draftInsert">Soạn đoạn chèn tại con trỏ</button>
+  </div>
+  <p class="hint">Đoạn đang bôi đen tự gửi kèm câu hỏi. Mọi sửa chữ đều qua thẻ Áp dụng/Bỏ qua.</p>
+</section>
+<div id="toast" hidden></div>
+<script src="taskpane.js"></script>
+</body>
+</html>
