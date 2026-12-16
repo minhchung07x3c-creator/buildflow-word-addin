@@ -73,11 +73,13 @@ var SYSTEM_PROMPT = [
   'Type hợp lệ: replace_selection, insert_at_cursor. Không tự xóa, không gửi thư, không lưu file thay người dùng.'
 ].join('\n');
 
-function callGeminiParts(parts, opts) {
-  opts = opts || {};
+function sleepMs(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+function isOverloadError(status, msg) {
+  return status === 429 || status === 500 || status === 502 || status === 503 || status === 504 ||
+    /high demand|overload|unavailable|try again later|resource_exhausted|rate limit|quá tải|đang đông/i.test(String(msg || ''));
+}
+function callGeminiOnce(parts, opts, model) {
   var key = getKey();
-  if (!key) return Promise.reject(new Error('Anh chưa dán Gemini API key. Mở mục Gemini API key ở trên, dán key rồi bấm Lưu key.'));
-  var model = getModel();
   var contents = opts.noHistory
     ? [{ role: 'user', parts: parts }]
     : chatHistory.slice(-8).concat([{ role: 'user', parts: parts }]);
@@ -94,23 +96,69 @@ function callGeminiParts(parts, opts) {
   }).then(function (res) {
     return res.json().catch(function () { return {}; }).then(function (data) {
       if (!res.ok) {
-        var msg = (data.error && data.error.message) || ('HTTP ' + res.status);
-        if (res.status === 404) msg = 'Model "' + model + '" không khả dụng với key này. Anh đổi model thành gemini-3.5-flash-lite hoặc gemini-3.8-flash rồi thử lại.';
-        else if (res.status === 400 || res.status === 403) msg = 'Key không đúng hoặc chưa được cấp quyền. Anh kiểm tra lại API key. (' + msg + ')';
-        else if (res.status === 429) msg = 'Hết lượt miễn phí tạm thời, anh chờ một lát rồi gửi lại.';
+        var rawMsg = (data.error && data.error.message) || ('HTTP ' + res.status);
+        var msg = rawMsg;
+        if (res.status === 404) msg = 'Model "' + model + '" không khả dụng với key này.';
+        else if (res.status === 400 || res.status === 403) msg = 'Key không đúng hoặc chưa được cấp quyền. Anh kiểm tra lại API key. (' + rawMsg + ')';
         else if (res.status === 413) msg = 'File PDF quá lớn để gửi đọc. Anh nén hoặc tách lấy mấy trang đầu rồi nạp lại, hoặc nhập tay.';
-        throw new Error(msg);
+        var err = new Error(msg);
+        err.status = res.status;
+        err.overload = isOverloadError(res.status, rawMsg);
+        err.model = model;
+        throw err;
       }
       var cand = data.candidates && data.candidates[0];
       var text = cand && cand.content && cand.content.parts
-        ? cand.content.parts.map(function (p) { return p.text || ''; }).join('') : '';
-      if (!text) throw new Error('Gemini không trả nội dung, anh thử lại.');
+        ? cand.content.parts.map(function (x) { return x.text || ''; }).join('') : '';
+      if (!text) {
+        var emptyErr = new Error('Gemini không trả nội dung.');
+        emptyErr.overload = true; emptyErr.model = model;
+        throw emptyErr;
+      }
       return text;
     });
+  }, function (netErr) {
+    var err = new Error('Mạng chập chờn khi gọi AI: ' + (netErr && netErr.message ? netErr.message : netErr));
+    err.overload = true; err.model = model;
+    throw err;
   });
 }
-function callGemini(userText) {
-  return callGeminiParts([{ text: userText }]);
+function callGeminiParts(parts, opts) {
+  opts = opts || {};
+  if (!getKey()) return Promise.reject(new Error('Anh chưa dán Gemini API key. Mở mục Gemini API key ở trên, dán key rồi bấm Lưu key.'));
+  var primary = getModel();
+  var models = [primary, 'gemini-3.8-flash', 'gemini-3.6-flash'].filter(function (m, i, a) { return a.indexOf(m) === i; });
+  var onStatus = typeof opts.onStatus === 'function' ? opts.onStatus : function (msg) { toast(msg); };
+  var stage = 0;
+  function attemptInStage(model, attempt, maxAttempts) {
+    return callGeminiOnce(parts, opts, model).catch(function (err) {
+      var canRetry = err && (err.overload || err.status === 404);
+      if (!canRetry) throw err;
+      if (attempt < maxAttempts) {
+        var waitSec = attempt * 2 + 1; /* 3s, 5s */
+        onStatus('Máy AI đang đông, em thử lại sau ' + waitSec + ' giây (lần ' + (attempt + 1) + '/' + maxAttempts + ', model ' + model + ')...');
+        return sleepMs(waitSec * 1000).then(function () { return attemptInStage(model, attempt + 1, maxAttempts); });
+      }
+      throw err;
+    });
+  }
+  function runStage() {
+    var model = models[stage];
+    var maxAttempts = stage === 0 ? 3 : 2;
+    if (stage > 0) onStatus('Máy AI vẫn đang đông, em chuyển sang model dự phòng ' + model + '...');
+    return attemptInStage(model, 1, maxAttempts).catch(function (err) {
+      var canFallback = err && (err.overload || err.status === 404);
+      if (canFallback && stage < models.length - 1) { stage++; return sleepMs(1500).then(runStage); }
+      if (err && err.overload) {
+        throw new Error('Máy AI đang quá tải, em đã thử lại và chuyển model dự phòng mà chưa được. Anh chờ một lát rồi bấm Thử đọc lại, hoặc nhập tay giúp em.');
+      }
+      throw err;
+    });
+  }
+  return runStage();
+}
+function callGemini(userText, opts) {
+  return callGeminiParts([{ text: userText }], opts || {});
 }
 function parseAction(text) {
   var m = String(text || '').match(/```bf-action\s*([\s\S]*?)```/);
@@ -401,7 +449,9 @@ function renderPdfPagesAsImages(pdf, maxPages) {
   }
   return chain.then(function () { return parts; });
 }
+var lastOcrJob = null;
 function ocrScannedPdf(file, buf, pdf) {
+  lastOcrJob = { file: file, buf: buf, pdf: pdf };
   if (!getKey()) {
     $('pdfStatus').textContent = 'PDF này là bản quét ảnh. Anh dán Gemini API key ở mục trên rồi nạp lại để em đọc bằng AI, hoặc nhập tay số/ngày/trích yếu ở dưới.';
     return Promise.resolve();
@@ -422,6 +472,7 @@ function ocrScannedPdf(file, buf, pdf) {
   return partsPromise.then(function (parts) {
     return callGeminiParts(parts, {
       noHistory: true, json: true, temperature: 0.1,
+      onStatus: function (msg) { $('pdfStatus').textContent = msg; },
       system: 'Bạn là công cụ OCR văn bản hành chính Việt Nam. Chỉ trả JSON đúng mẫu được yêu cầu, không bịa nội dung.'
     });
   }).then(function (text) {
@@ -435,7 +486,10 @@ function ocrScannedPdf(file, buf, pdf) {
     if (!meta.so && !meta.trichYeu && !body) throw new Error('AI chưa đọc rõ được chữ trong bản quét này.');
     $('pdfStatus').textContent = '✓ AI đã đọc PDF quét ' + file.name + '. Anh kiểm tra số/ngày/trích yếu ở dưới, sai thì sửa trước khi soạn.';
   }).catch(function (e) {
-    $('pdfStatus').textContent = '✗ AI chưa đọc được PDF quét: ' + e.message + ' Anh nhập tay số/ngày/trích yếu và dán nội dung gốc vào ô dưới giúp em.';
+    $('pdfStatus').innerHTML = '✗ AI chưa đọc được PDF quét: ' + esc(e.message) +
+      ' <button type="button" id="ocrRetryBtn">Thử đọc lại</button> hoặc anh nhập tay số/ngày/trích yếu và dán nội dung gốc vào ô dưới giúp em.';
+    var btn = $('ocrRetryBtn');
+    if (btn && lastOcrJob) btn.addEventListener('click', function () { ocrScannedPdf(lastOcrJob.file, lastOcrJob.buf, lastOcrJob.pdf); });
   });
 }
 function readPdfFile(file) {
@@ -534,7 +588,7 @@ function doDraft() {
   }
   $('doDraft').disabled = true;
   $('draftStatus').textContent = 'Đang soạn ' + $('docType').value + ' mức ' + draftMode + '...';
-  callGemini(draftPrompt()).then(function (text) {
+  callGemini(draftPrompt(), { onStatus: function (msg) { $('draftStatus').textContent = msg; } }).then(function (text) {
     $('draftResult').value = parseAction(text).clean || text;
     $('resultCard').hidden = false;
     $('draftStatus').textContent = '✓ Soạn xong. Anh sửa trực tiếp trong ô kết quả rồi bấm Chèn vào Word.';
