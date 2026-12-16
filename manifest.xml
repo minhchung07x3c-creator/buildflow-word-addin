@@ -17,8 +17,8 @@
   <DefaultLocale>vi-VN</DefaultLocale>
   <DisplayName DefaultValue="Trợ lý BuildFlow"/>
   <Description DefaultValue="Trợ lý AI soạn thảo xây dựng trong Word: theo vùng bôi đen, định dạng nhanh, viết lại đoạn chọn, tính số liệu, chat Gemini free."/>
-  <IconUrl DefaultValue="https://minhchung07x3c-creator.github.io/buildflow-word-addin/assets/icon-32.bmp"/>
-  <HighResolutionIconUrl DefaultValue="https://minhchung07x3c-creator.github.io/buildflow-word-addin/assets/icon-64.bmp"/>
+  <IconUrl DefaultValue="https://raw.githubusercontent.com/minhchung07x3c-creator/buildflow-word-addin/main/assets/icon-32.bmp"/>
+  <HighResolutionIconUrl DefaultValue="https://raw.githubusercontent.com/minhchung07x3c-creator/buildflow-word-addin/main/assets/icon-64.bmp"/>
   <SupportUrl DefaultValue="https://minhchung07x3c-creator.github.io/buildflow-word-addin/"/>
   <AppDomains>
     <AppDomain>https://minhchung07x3c-creator.github.io</AppDomain>
@@ -74,9 +74,9 @@
     </Hosts>
     <Resources>
       <bt:Images>
-        <bt:Image id="Icon.16" DefaultValue="https://minhchung07x3c-creator.github.io/buildflow-word-addin/assets/icon-16.bmp"/>
-        <bt:Image id="Icon.32" DefaultValue="https://minhchung07x3c-creator.github.io/buildflow-word-addin/assets/icon-32.bmp"/>
-        <bt:Image id="Icon.80" DefaultValue="https://minhchung07x3c-creator.github.io/buildflow-word-addin/assets/icon-80.bmp"/>
+        <bt:Image id="Icon.16" DefaultValue="https://raw.githubusercontent.com/minhchung07x3c-creator/buildflow-word-addin/main/assets/icon-16.bmp"/>
+        <bt:Image id="Icon.32" DefaultValue="https://raw.githubusercontent.com/minhchung07x3c-creator/buildflow-word-addin/main/assets/icon-32.bmp"/>
+        <bt:Image id="Icon.80" DefaultValue="https://raw.githubusercontent.com/minhchung07x3c-creator/buildflow-word-addin/main/assets/icon-80.bmp"/>
       </bt:Images>
       <bt:Urls>
         <bt:Url id="Commands.Url" DefaultValue="https://minhchung07x3c-creator.github.io/buildflow-word-addin/taskpane.html"/>
